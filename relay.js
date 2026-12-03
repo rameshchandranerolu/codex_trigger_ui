@@ -11,6 +11,7 @@
   let profileId = "current", vmStates = {}, catalogs = {};
   let socket, key = "", relay = "", online = false, stopped = true, connecting = false, reconnectTimer, attempt = 0, epoch = 0;
   let selected = crypto.randomUUID();
+  const selections = new Map([[profileId, selected]]);
   let device = null, selectedFiles = [], uploading = false, uploadCancelled = false;
   const fragment = new URLSearchParams(location.hash.slice(1));
   el.relayUrl.value = fragment.get("relay") || (location.hostname.endsWith("github.io") ? el.relayUrl.defaultValue : location.origin);
@@ -27,7 +28,8 @@
     const profile = profiles[profileId];
     online = Boolean(vmStates[profile.vm]);
     const available = (catalogs[profile.vm] || []).includes(profile.project);
-    el.send.disabled = uploading || !navigator.onLine || !connected || !online || chat(selected).active || pending.size > 0 || !available;
+    const waiting = [...pending.values()].some(value => value.conversation === selected && value.vm === profile.vm);
+    el.send.disabled = uploading || !navigator.onLine || !connected || !online || chat(selected).active || waiting || !available;
     el.cancel.disabled = !navigator.onLine || !connected || !online || !chat(selected).active;
     el.project.replaceChildren(new Option(profile.project, profile.project));
     el.status.textContent = !navigator.onLine ? "Offline" : stopped ? "Disconnected" : !connected ? "Connecting…" : online ? "VM connected" : "Waiting for VM";
@@ -194,8 +196,8 @@
     } else if (value.type === "status") {
       Object.assign(chat(value.conversation), { activity: value.text, active: value.active });
       if (!value.active) for (const [id, request] of approvals) if (request.conversation === value.conversation) approvals.delete(id);
-    } else if (value.type === "request") approvals.set(value.requestId, value);
-    else if (value.type === "resolved") approvals.delete(value.requestId);
+    } else if (value.type === "request") approvals.set((value.vm || "current") + ":" + value.requestId, value);
+    else if (value.type === "resolved") approvals.delete((value.vm || "current") + ":" + value.requestId);
     else if (value.type === "ack") pending.delete(value.id);
     else if (value.type === "error") {
       const failed = pending.get(value.id);
@@ -264,6 +266,7 @@
     if (socket) socket.close(); socket = null; el.accessKey.value = "";
     clearFiles(false);
     chats.clear(); approvals.clear(); pending.clear(); vmStates = {}; catalogs = {}; selected = crypto.randomUUID();
+    selections.clear(); selections.set(profileId, selected);
     el.status.textContent = "Disconnected"; notice(""); render();
   }
   el.disconnectButton.addEventListener("click", disconnect);
@@ -331,13 +334,15 @@
     for (const item of selectedFiles) if (item.scope) callRelay({ ...item.scope, action: "upload.abort", upload: item.id }).catch(() => {});
   });
   el.cancel.addEventListener("click", () => { try { command({ action: "cancel" }); } catch (error) { notice(error.message); } });
-  el.newChat.addEventListener("click", () => { clearFiles(true); selected = crypto.randomUUID(); render(); });
-  el.conversation.addEventListener("change", () => { clearFiles(true); selected = el.conversation.value; render(); });
+  el.newChat.addEventListener("click", () => { clearFiles(true); selected = crypto.randomUUID(); selections.set(profileId, selected); render(); });
+  el.conversation.addEventListener("change", () => { clearFiles(true); selected = el.conversation.value; selections.set(profileId, selected); render(); });
   for (const button of el.targets.querySelectorAll("button")) button.addEventListener("click", () => {
     clearFiles(true); uploadCancelled = false;
+    selections.set(profileId, selected);
     profileId = button.dataset.profile;
     const profile = profiles[profileId];
-    selected = [...chats].reverse().find(([, value]) => value.vm === profile.vm && value.project === profile.project)?.[0] || crypto.randomUUID();
+    selected = selections.get(profileId) || [...chats].reverse().find(([, value]) => value.vm === profile.vm && value.project === profile.project)?.[0] || crypto.randomUUID();
+    selections.set(profileId, selected);
     notice(""); render();
   });
   window.addEventListener("offline", () => {
