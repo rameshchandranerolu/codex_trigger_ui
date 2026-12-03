@@ -8,7 +8,7 @@
     ao: { vm: "current", project: "agent-orchestrator-poc" },
     fusion: { vm: "current", project: "FusionClawTest" }
   };
-  let profileId = "current", vmStates = {}, catalogs = {};
+  let profileId = "current", vmStates = {}, catalogs = {}, modelSettings = {};
   let socket, key = "", relay = "", online = false, stopped = true, connecting = false, reconnectTimer, attempt = 0, epoch = 0;
   let selected = crypto.randomUUID();
   const selections = new Map([[profileId, selected]]);
@@ -33,6 +33,8 @@
     el.cancel.disabled = !navigator.onLine || !connected || !online || !chat(selected).active;
     el.project.replaceChildren(new Option(profile.project, profile.project));
     el.status.textContent = !navigator.onLine ? "Offline" : stopped ? "Disconnected" : !connected ? "Connecting…" : online ? "VM connected" : "Waiting for VM";
+    const model = modelSettings[profile.vm];
+    el.modelInfo.textContent = connected && online && model ? model : "";
     for (const button of el.targets.querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(button.dataset.profile === profileId));
       const missing = button.dataset.profile === "fusion" && !(catalogs.current || []).includes("FusionClawTest");
@@ -182,6 +184,7 @@
       if (Object.values(vmStates).some(Boolean)) { pending.clear(); command({ action: "sync", vm: "*" }); }
     } else if (value.type === "catalog") {
       catalogs[value.vm || "current"] = value.projects;
+      modelSettings[value.vm || "current"] = value.model ? value.model + (value.effort ? " · " + value.effort + " reasoning" : "") : "";
     } else if (value.type === "conversation") {
       Object.assign(chat(value.conversation), { project: value.project, vm: value.vm || "current", active: Boolean(value.active) });
     } else if (["message", "delta"].includes(value.type)) {
@@ -265,7 +268,7 @@
     rejectReplies(); uploadCancelled = true;
     if (socket) socket.close(); socket = null; el.accessKey.value = "";
     clearFiles(false);
-    chats.clear(); approvals.clear(); pending.clear(); vmStates = {}; catalogs = {}; selected = crypto.randomUUID();
+    chats.clear(); approvals.clear(); pending.clear(); vmStates = {}; catalogs = {}; modelSettings = {}; selected = crypto.randomUUID();
     selections.clear(); selections.set(profileId, selected);
     el.status.textContent = "Disconnected"; notice(""); render();
   }
