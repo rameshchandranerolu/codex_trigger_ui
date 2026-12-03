@@ -1,8 +1,8 @@
 "use strict";
 
-const CACHE = "codex-chat-shell-pwa-v1";
+const CACHE = "codex-chat-shell-pwa-v2";
 const FILES = ["relay.html", "relay.js", "relay.css", "relay.webmanifest", "relay-icon.svg",
-  "relay-icon-180.png", "relay-icon-192.png", "relay-icon-512.png"];
+  "relay-icon-180.png", "relay-icon-192.png", "relay-icon-512.png", "relay-device.js", "relay-upload.js"];
 const assets = new Map(FILES.map(name => {
   const url = new URL(name, self.location.href);
   return [url.pathname, url.href];

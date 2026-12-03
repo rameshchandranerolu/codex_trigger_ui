@@ -17,6 +17,8 @@ commands.json
 README.md
 relay.html
 relay.js
+relay-device.js
+relay-upload.js
 relay.css
 relay.webmanifest
 relay-sw.js
@@ -86,14 +88,23 @@ repository and follow its native instructions. No workflow form or GitHub issue
 is involved. **Approve for me** selects native `auto_review`; switching it off
 routes native approval prompts to the user. Managed policy remains effective.
 Access keys are entered at connection time and are not saved in browser storage.
+While connected, choose **Remember this device** to sign in automatically on
+future launches of that browser or installed PWA. It stores a non-exportable
+device key in IndexedDB; the public relay stores its public key. Other devices
+still require the access key. **Forget this device** removes that sign-in and
+revokes it on the relay. Disconnect pauses the connection without forgetting it.
+Attach up to three files of 10 MiB each. Files stream through the relay to the
+selected private VM, appear in the conversation, and are supplied to native
+Codex as local images or file paths for its tools. Changing contexts clears an
+unsent file selection.
 The existing issue-based trigger console remains available independently.
 
 On iPhone, open Codex Chat in Safari, tap Share, choose **Add to Home Screen**,
 and tap **Add**. It opens as a standalone app with its own icon. The app shell
 can launch offline; chat, tools, questions, and approvals need internet access.
 Chat data and access keys are never put in the service-worker cache. A temporary
-connection loss reconnects automatically while the app remains open. A reload
-or a fresh app launch still requires the access key.
+connection loss reconnects automatically while the app remains open. Reloads
+and fresh launches require the access key unless that browser/PWA was remembered.
 
 The Chat tab is disabled. Existing conversations remain available as GitHub
 issues; old `#chat` links display the trigger builder. Chat scripts are retained

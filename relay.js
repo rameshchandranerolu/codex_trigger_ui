@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const el = Object.fromEntries(Array.from(document.querySelectorAll("[id]")).map(node => [node.id, node]));
-  const chats = new Map(), pending = new Map(), approvals = new Map();
+  const chats = new Map(), pending = new Map(), approvals = new Map(), replies = new Map();
   const profiles = {
     current: { vm: "current", project: "codex-automation" },
     other: { vm: "other", project: "codex-automation" },
@@ -11,6 +11,7 @@
   let profileId = "current", vmStates = {}, catalogs = {};
   let socket, key = "", relay = "", online = false, stopped = true, connecting = false, reconnectTimer, attempt = 0, epoch = 0;
   let selected = crypto.randomUUID();
+  let device = null, selectedFiles = [], uploading = false, uploadCancelled = false;
   const fragment = new URLSearchParams(location.hash.slice(1));
   el.relayUrl.value = fragment.get("relay") || (location.hostname.endsWith("github.io") ? el.relayUrl.defaultValue : location.origin);
   el.accessKey.value = fragment.get("key") || "";
@@ -26,18 +27,31 @@
     const profile = profiles[profileId];
     online = Boolean(vmStates[profile.vm]);
     const available = (catalogs[profile.vm] || []).includes(profile.project);
-    el.send.disabled = !navigator.onLine || !connected || !online || chat(selected).active || pending.size > 0 || !available;
+    el.send.disabled = uploading || !navigator.onLine || !connected || !online || chat(selected).active || pending.size > 0 || !available;
     el.cancel.disabled = !navigator.onLine || !connected || !online || !chat(selected).active;
     el.project.replaceChildren(new Option(profile.project, profile.project));
     el.status.textContent = !navigator.onLine ? "Offline" : stopped ? "Disconnected" : !connected ? "Connecting…" : online ? "VM connected" : "Waiting for VM";
     for (const button of el.targets.querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(button.dataset.profile === profileId));
-      if (button.dataset.profile === "fusion") button.disabled = !(catalogs.current || []).includes("FusionClawTest");
+      const missing = button.dataset.profile === "fusion" && !(catalogs.current || []).includes("FusionClawTest");
+      button.disabled = uploading || missing;
+      if (button.dataset.profile === "fusion") button.textContent = missing ? "FusionClawTest · coming soon" : "FusionClawTest";
     }
     el.connectButton.disabled = !stopped;
     el.disconnectButton.disabled = stopped;
     el.accessKey.disabled = !stopped;
     el.relayUrl.disabled = !stopped;
+    el.rememberDevice.hidden = Boolean(device);
+    el.rememberDevice.disabled = !connected || uploading;
+    el.forgetDevice.hidden = !device;
+    el.accessKeyLabel.hidden = Boolean(device);
+    el.accessKey.required = !device;
+    el.deviceStatus.textContent = device ? "This browser or app is remembered. Other devices still need the key." : "Other devices will still need the access key.";
+    el.fileInput.disabled = uploading;
+    el.newChat.disabled = uploading;
+    el.conversation.disabled = uploading;
+    el.cancelUpload.hidden = !uploading;
+    el.message.required = selectedFiles.length === 0;
   }
   function render() {
     el.messages.replaceChildren();
@@ -48,6 +62,10 @@
       name.textContent = item.role === "user" ? "You" : "Codex";
       body.textContent = item.text;
       row.append(name, body); el.messages.append(row);
+      if (item.attachments && item.attachments.length) {
+        const files = document.createElement("p"); files.className = "sent-attachments";
+        files.textContent = item.attachments.map(file => "📎 " + file.name).join("\n"); row.append(files);
+      }
     }
     el.conversation.replaceChildren();
     for (const [id, value] of chats) {
@@ -60,7 +78,39 @@
     el.conversation.value = selected;
     if (chat(selected).project) el.project.value = chat(selected).project;
     el.activity.textContent = chat(selected).activity || "";
-    renderRequests(); controls();
+    renderRequests(); renderAttachments(); controls();
+  }
+  function callRelay(value) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error("Relay is disconnected"));
+    const data = { id: crypto.randomUUID(), ...value };
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { replies.delete(data.id); reject(new Error("Request timed out. Reconnect and try again.")); }, 30000);
+      replies.set(data.id, { resolve, reject, timer });
+      try { socket.send(JSON.stringify(data)); }
+      catch (error) { clearTimeout(timer); replies.delete(data.id); reject(error); }
+    });
+  }
+  function rejectReplies() {
+    for (const reply of replies.values()) { clearTimeout(reply.timer); reply.reject(new Error("Connection interrupted; your draft is preserved.")); }
+    replies.clear();
+  }
+  function clearFiles(abort) {
+    if (abort) for (const item of selectedFiles) if (item.scope) callRelay({ ...item.scope, action: "upload.abort", upload: item.id }).catch(() => {});
+    selectedFiles = []; el.fileInput.value = ""; renderAttachments();
+  }
+  function renderAttachments() {
+    el.attachments.replaceChildren();
+    for (const item of selectedFiles) {
+      const row = document.createElement("div"); row.className = "attachment";
+      const text = document.createElement("span"); text.textContent = item.file.name + " (" + (item.file.size / 1048576).toFixed(2) + " MiB)";
+      const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Remove";
+      remove.disabled = uploading; remove.setAttribute("aria-label", "Remove " + item.file.name);
+      remove.addEventListener("click", () => {
+        if (item.scope) callRelay({ ...item.scope, action: "upload.abort", upload: item.id }).catch(() => {});
+        selectedFiles = selectedFiles.filter(file => file !== item); renderAttachments(); controls();
+      });
+      row.append(text, remove); el.attachments.append(row);
+    }
   }
   function command(value) {
     if (!socket || socket.readyState !== WebSocket.OPEN || (!online && value.action !== "sync")) throw new Error("VM is offline");
@@ -119,6 +169,12 @@
     }
   }
   function receive(value) {
+    if (replies.has(value.id) && ["upload.result", "device.remembered", "device.forgotten", "error"].includes(value.type)) {
+      const reply = replies.get(value.id); replies.delete(value.id); clearTimeout(reply.timer);
+      if (value.type === "error") reply.reject(new Error(value.message));
+      else reply.resolve(value.type === "upload.result" ? value.result : value);
+      return;
+    }
     if (value.type === "connection") {
       vmStates = value.vms || { current: value.online };
       if (Object.values(vmStates).some(Boolean)) { pending.clear(); command({ action: "sync", vm: "*" }); }
@@ -157,8 +213,11 @@
     if (generation !== epoch || stopped || connecting) return;
     connecting = true;
     try {
-      const response = await fetch(relay + "/api/ticket", { method: "POST", credentials: "omit", redirect: "error",
-        headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify({ role: "browser" }) });
+      if (!navigator.onLine) return;
+      const body = { role: "browser" }, headers = { "Content-Type": "application/json" };
+      if (device && !key) body.device = await CodexDevice.proof(relay, device);
+      else headers.Authorization = "Bearer " + key;
+      const response = await fetch(relay + "/api/ticket", { method: "POST", credentials: "omit", redirect: "error", headers, body: JSON.stringify(body) });
       if (!response.ok) {
         const error = new Error(response.status === 401 ? "Invalid access key" : "Relay unavailable (HTTP " + response.status + ")");
         error.fatal = [401, 403].includes(response.status); throw error;
@@ -170,50 +229,112 @@
       socket.onmessage = event => { if (generation === epoch) receive(JSON.parse(event.data)); };
       socket.onclose = () => {
         if (generation !== epoch || stopped) return;
+        rejectReplies();
         online = false; el.status.textContent = "Reconnecting…";
         if (pending.size) { notice("Connection interrupted. Delivery is uncertain; wait for history before sending again."); pending.clear(); }
         controls(); scheduleReconnect(generation);
       };
     } catch (error) {
       if (generation !== epoch || stopped) return;
-      if (error.fatal) { notice(error.message); stopped = true; key = ""; el.accessKey.value = ""; }
+      if (error.fatal) {
+        notice(error.message); stopped = true; key = ""; el.accessKey.value = "";
+        if (device) { await CodexDevice.forget(relay).catch(() => {}); device = null; }
+      }
       else { notice(navigator.onLine ? "Connection interrupted. Reconnecting…" : "You’re offline. Chat will reconnect when the internet returns."); scheduleReconnect(generation); }
       controls();
     } finally {
       connecting = false;
     }
   }
-  el.connectForm.addEventListener("submit", event => {
+  el.connectForm.addEventListener("submit", async event => {
     event.preventDefault();
     try {
       const url = new URL(el.relayUrl.value);
       if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("Use an HTTPS relay address");
       if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) throw new Error("Enter only the relay origin");
       relay = url.origin; key = el.accessKey.value.trim();
-      if (key.length < 32) throw new Error("Enter the complete access key");
+      if (!device || device.origin !== relay) device = await CodexDevice.load(relay).catch(() => null);
+      if (key.length < 32 && !device) throw new Error("Enter the complete access key");
       el.accessKey.value = ""; stopped = false; epoch++; connect(epoch); controls();
     } catch (error) { notice(error.message); }
   });
-  el.disconnectButton.addEventListener("click", () => {
+  function disconnect() {
     stopped = true; epoch++; clearTimeout(reconnectTimer); key = ""; online = false;
+    rejectReplies(); uploadCancelled = true;
     if (socket) socket.close(); socket = null; el.accessKey.value = "";
+    clearFiles(false);
     chats.clear(); approvals.clear(); pending.clear(); vmStates = {}; catalogs = {}; selected = crypto.randomUUID();
     el.status.textContent = "Disconnected"; notice(""); render();
-  });
-  el.composer.addEventListener("submit", event => {
-    event.preventDefault();
+  }
+  el.disconnectButton.addEventListener("click", disconnect);
+  el.rememberDevice.addEventListener("click", async () => {
+    el.rememberDevice.disabled = true;
     try {
-      const text = el.message.value.trim(); if (!text) return;
-      const sent = command({ action: "send", project: profiles[profileId].project, text, approve_for_me: el.approveForMe.checked });
+      const prepared = await CodexDevice.prepare();
+      const name = /iPhone|iPad/.test(navigator.userAgent) ? "iPhone or iPad app" : "This browser";
+      const result = await callRelay({ action: "device.remember", public_key: prepared.publicKey, name });
+      const remembered = { ...prepared, id: result.device_id, origin: relay };
+      await CodexDevice.save(relay, remembered); device = remembered; key = "";
+      notice("This device is remembered. You can reopen this app without the access key.");
+    } catch (error) { notice(error.message); }
+    controls();
+  });
+  el.forgetDevice.addEventListener("click", async () => {
+    const previous = device; stopped = true;
+    try {
+      if (socket && socket.readyState === WebSocket.OPEN) await callRelay({ action: "device.forget", device_id: previous.id });
+    } catch (_) { /* Removing the non-exportable private key also removes local access. */ }
+    await CodexDevice.forget(previous.origin).catch(() => {}); device = null; disconnect();
+    notice("This device was forgotten. Use the access key to connect again.");
+  });
+  el.composer.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (uploading) return;
+    const generation = epoch;
+    uploadCancelled = false;
+    try {
+      const text = el.message.value.trim(); if (!text && !selectedFiles.length) return;
+      const files = selectedFiles.slice(), metadata = [];
+      if (files.length) {
+        uploading = true; uploadCancelled = false; controls(); renderAttachments();
+        const scope = { vm: profiles[profileId].vm, project: profiles[profileId].project, conversation: selected };
+        for (const item of files) {
+          if (generation !== epoch || uploadCancelled) throw new Error("Upload cancelled; your draft is preserved.");
+          item.scope = scope;
+          const call = value => {
+            if (generation !== epoch || uploadCancelled) throw new Error("Upload cancelled; your draft is preserved.");
+            return callRelay(value);
+          };
+          metadata.push(await CodexUpload.send(item, call, scope, amount => {
+            el.uploadProgress.textContent = "Uploading " + item.file.name + " · " + Math.round(amount * 100) + "%";
+          }));
+        }
+      }
+      if (generation !== epoch || uploadCancelled) throw new Error("Upload cancelled; your draft is preserved.");
+      const sent = command({ action: "send", project: profiles[profileId].project, text, approve_for_me: el.approveForMe.checked, attachments: metadata.map(file => file.id) });
       Object.assign(chat(selected), { project: el.project.value, active: true, activity: "Sending…" });
-      chat(selected).messages.set(sent.id, { id: sent.id, role: "user", text });
+      chat(selected).messages.set(sent.id, { id: sent.id, role: "user", text, attachments: metadata });
+      clearFiles(false);
       el.message.value = ""; notice(""); render();
     } catch (error) { notice(error.message); }
+    finally { uploading = false; el.uploadProgress.textContent = ""; renderAttachments(); controls(); }
+  });
+  el.fileInput.addEventListener("change", () => {
+    try {
+      const files = Array.from(el.fileInput.files); CodexUpload.validate(selectedFiles.map(item => item.file).concat(files));
+      selectedFiles.push(...files.map(file => ({ id: crypto.randomUUID(), file }))); notice("");
+    } catch (error) { notice(error.message); }
+    el.fileInput.value = ""; renderAttachments(); controls();
+  });
+  el.cancelUpload.addEventListener("click", () => {
+    uploadCancelled = true;
+    for (const item of selectedFiles) if (item.scope) callRelay({ ...item.scope, action: "upload.abort", upload: item.id }).catch(() => {});
   });
   el.cancel.addEventListener("click", () => { try { command({ action: "cancel" }); } catch (error) { notice(error.message); } });
-  el.newChat.addEventListener("click", () => { selected = crypto.randomUUID(); render(); });
-  el.conversation.addEventListener("change", () => { selected = el.conversation.value; render(); });
+  el.newChat.addEventListener("click", () => { clearFiles(true); selected = crypto.randomUUID(); render(); });
+  el.conversation.addEventListener("change", () => { clearFiles(true); selected = el.conversation.value; render(); });
   for (const button of el.targets.querySelectorAll("button")) button.addEventListener("click", () => {
+    clearFiles(true); uploadCancelled = false;
     profileId = button.dataset.profile;
     const profile = profiles[profileId];
     selected = [...chats].reverse().find(([, value]) => value.vm === profile.vm && value.project === profile.project)?.[0] || crypto.randomUUID();
@@ -236,4 +357,12 @@
     });
   });
   render();
+  (async () => {
+    try {
+      const origin = new URL(el.relayUrl.value).origin;
+      device = await CodexDevice.load(origin) || null;
+      if (device && !el.accessKey.value) { relay = origin; stopped = false; epoch++; connect(epoch); }
+      controls();
+    } catch (_) { /* Key sign-in remains available when device storage is unavailable. */ }
+  })();
 }());

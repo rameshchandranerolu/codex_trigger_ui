@@ -20,9 +20,9 @@
     <details class="install"><summary>Install on iPhone</summary><p>Open this page in Safari, tap Share, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>. Chat needs an internet connection.</p></details>
     <form id="connectForm" class="connection">
       <label>Relay address<input id="relayUrl" type="url" value="https://codex-relay.144-24-153-115.sslip.io" placeholder="https://your-relay.example.com" required></label>
-      <label>Access key<input id="accessKey" type="password" autocomplete="off" required></label>
+      <label id="accessKeyLabel">Access key<input id="accessKey" type="password" autocomplete="off" required></label>
       <button id="connectButton">Connect</button><button id="disconnectButton" type="button" disabled>Disconnect</button>
-      <small>The key stays in this tab’s memory and is cleared when you disconnect.</small>
+      <div class="device-controls"><button id="rememberDevice" type="button" disabled>Remember this device</button><button id="forgetDevice" type="button" hidden>Forget this device</button><small id="deviceStatus">Other devices will still need the access key.</small></div>
     </form>
     <nav id="targets" aria-label="Work context">
       <button type="button" data-profile="current" aria-pressed="true">CurrentVM</button>
@@ -42,9 +42,15 @@
     <form id="composer">
       <label for="message">Your message</label>
       <textarea id="message" rows="4" maxlength="12000" placeholder="Ask a question or describe what you need…" required></textarea>
+      <div class="attachment-picker"><label for="fileInput">Attach files<input id="fileInput" type="file" multiple></label><small>Up to 3 files, 10 MiB each. Files go to the selected VM.</small></div>
+      <div id="attachments" aria-live="polite"></div>
+      <p id="uploadProgress" role="status"></p>
+      <button id="cancelUpload" type="button" hidden>Cancel upload</button>
       <div class="actions"><span id="activity"></span><button id="cancel" type="button" disabled>Stop</button><button id="send" disabled>Send</button></div>
     </form>
   </main>
+  <script src="./relay-device.js"></script>
+  <script src="./relay-upload.js"></script>
   <script src="./relay.js"></script>
 </body>
 </html>
