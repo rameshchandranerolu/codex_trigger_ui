@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Codex Chat</title>
+  <link rel="stylesheet" href="./relay.css">
+</head>
+<body>
+  <main>
+    <header><div><h1>Codex Chat</h1><p>Talk to Codex on your VM from anywhere.</p></div><span id="status" role="status">Disconnected</span></header>
+    <form id="connectForm" class="connection">
+      <label>Relay address<input id="relayUrl" type="url" value="https://codex-relay.144-24-153-115.sslip.io" placeholder="https://your-relay.example.com" required></label>
+      <label>Access key<input id="accessKey" type="password" autocomplete="off" required></label>
+      <button id="connectButton">Connect</button><button id="disconnectButton" type="button" disabled>Disconnect</button>
+      <small>The key stays in this tab’s memory and is cleared when you disconnect.</small>
+    </form>
+    <nav id="targets" aria-label="Work context">
+      <button type="button" data-profile="current" aria-pressed="true">CurrentVM</button>
+      <button type="button" data-profile="other" aria-pressed="false">OtherVM</button>
+      <button type="button" data-profile="ao" aria-pressed="false">agent-orchestrator-poc</button>
+      <button type="button" data-profile="fusion" aria-pressed="false" disabled>FusionClawTest · coming soon</button>
+    </nav>
+    <section class="toolbar" aria-label="Conversations">
+      <label>Conversation<select id="conversation"><option value="">New conversation</option></select></label>
+      <select id="project" aria-label="Selected workspace" hidden></select>
+      <button id="newChat" type="button">New chat</button>
+    </section>
+    <label class="approval-mode"><input id="approveForMe" type="checkbox" checked>Approve for me <small>Use native automatic review</small></label>
+    <p id="notice" role="alert"></p>
+    <section id="messages" aria-label="Messages" aria-live="polite"></section>
+    <section id="requests" aria-label="Questions and approvals"></section>
+    <form id="composer">
+      <label for="message">Your message</label>
+      <textarea id="message" rows="4" maxlength="12000" placeholder="Ask a question or describe what you need…" required></textarea>
+      <div class="actions"><span id="activity"></span><button id="cancel" type="button" disabled>Stop</button><button id="send" disabled>Send</button></div>
+    </form>
+  </main>
+  <script src="./relay.js"></script>
+</body>
+</html>

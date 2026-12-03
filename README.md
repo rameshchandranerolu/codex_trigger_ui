@@ -68,6 +68,17 @@ run-project aliases before using newly added workflow buttons.
 
 ## Direct Codex conversations
 
+The standalone [Codex Chat](relay.html) page connects to an authenticated public
+relay, so the browser does not need VPN access. Choose CurrentVM, OtherVM,
+agent-orchestrator-poc, or FusionClawTest (enabled when its repository is added).
+VM contexts accept ordinary ADE, VB, BugDB, Confluence, and other requests using
+the native tools available on that VM. Project contexts start in the selected
+repository and follow its native instructions. No workflow form or GitHub issue
+is involved. **Approve for me** selects native `auto_review`; switching it off
+routes native approval prompts to the user. Managed policy remains effective.
+Access keys are entered at connection time and are not saved in browser storage.
+The existing issue-based trigger console remains available independently.
+
 The Chat tab is disabled. Existing conversations remain available as GitHub
 issues; old `#chat` links display the trigger builder. Chat scripts are retained
 as inactive assets and are not loaded by the page.
