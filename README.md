@@ -15,6 +15,15 @@ projects.json
 commands.json
 .nojekyll
 README.md
+relay.html
+relay.js
+relay.css
+relay.webmanifest
+relay-sw.js
+relay-icon.svg
+relay-icon-180.png
+relay-icon-192.png
+relay-icon-512.png
 ```
 
 The page opens GitHub's new-issue screen with the title, body, and queued label
@@ -78,6 +87,13 @@ is involved. **Approve for me** selects native `auto_review`; switching it off
 routes native approval prompts to the user. Managed policy remains effective.
 Access keys are entered at connection time and are not saved in browser storage.
 The existing issue-based trigger console remains available independently.
+
+On iPhone, open Codex Chat in Safari, tap Share, choose **Add to Home Screen**,
+and tap **Add**. It opens as a standalone app with its own icon. The app shell
+can launch offline; chat, tools, questions, and approvals need internet access.
+Chat data and access keys are never put in the service-worker cache. A temporary
+connection loss reconnects automatically while the app remains open. A reload
+or a fresh app launch still requires the access key.
 
 The Chat tab is disabled. Existing conversations remain available as GitHub
 issues; old `#chat` links display the trigger builder. Chat scripts are retained

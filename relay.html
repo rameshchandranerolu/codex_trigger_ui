@@ -2,14 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Codex Chat">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Codex Chat</title>
+  <link rel="manifest" href="./relay.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./relay-icon-180.png">
+  <link rel="icon" type="image/svg+xml" href="./relay-icon.svg">
   <link rel="stylesheet" href="./relay.css">
 </head>
 <body>
   <main>
     <header><div><h1>Codex Chat</h1><p>Talk to Codex on your VM from anywhere.</p></div><span id="status" role="status">Disconnected</span></header>
+    <details class="install"><summary>Install on iPhone</summary><p>Open this page in Safari, tap Share, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>. Chat needs an internet connection.</p></details>
     <form id="connectForm" class="connection">
       <label>Relay address<input id="relayUrl" type="url" value="https://codex-relay.144-24-153-115.sslip.io" placeholder="https://your-relay.example.com" required></label>
       <label>Access key<input id="accessKey" type="password" autocomplete="off" required></label>

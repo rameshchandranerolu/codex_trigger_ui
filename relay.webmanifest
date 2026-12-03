@@ -1,0 +1,16 @@
+{
+  "id": "./relay.html",
+  "name": "Codex Chat",
+  "short_name": "Codex",
+  "description": "Native Codex conversations with your private VMs and repositories.",
+  "start_url": "./relay.html?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#111827",
+  "lang": "en",
+  "icons": [
+    { "src": "./relay-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./relay-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

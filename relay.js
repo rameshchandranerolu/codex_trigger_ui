@@ -9,7 +9,7 @@
     fusion: { vm: "current", project: "FusionClawTest" }
   };
   let profileId = "current", vmStates = {}, catalogs = {};
-  let socket, key = "", relay = "", online = false, stopped = true, reconnectTimer, attempt = 0, epoch = 0;
+  let socket, key = "", relay = "", online = false, stopped = true, connecting = false, reconnectTimer, attempt = 0, epoch = 0;
   let selected = crypto.randomUUID();
   const fragment = new URLSearchParams(location.hash.slice(1));
   el.relayUrl.value = fragment.get("relay") || (location.hostname.endsWith("github.io") ? el.relayUrl.defaultValue : location.origin);
@@ -26,10 +26,10 @@
     const profile = profiles[profileId];
     online = Boolean(vmStates[profile.vm]);
     const available = (catalogs[profile.vm] || []).includes(profile.project);
-    el.send.disabled = !connected || !online || chat(selected).active || pending.size > 0 || !available;
-    el.cancel.disabled = !connected || !online || !chat(selected).active;
+    el.send.disabled = !navigator.onLine || !connected || !online || chat(selected).active || pending.size > 0 || !available;
+    el.cancel.disabled = !navigator.onLine || !connected || !online || !chat(selected).active;
     el.project.replaceChildren(new Option(profile.project, profile.project));
-    el.status.textContent = stopped ? "Disconnected" : !connected ? "Connecting…" : online ? "VM connected" : "Waiting for VM";
+    el.status.textContent = !navigator.onLine ? "Offline" : stopped ? "Disconnected" : !connected ? "Connecting…" : online ? "VM connected" : "Waiting for VM";
     for (const button of el.targets.querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(button.dataset.profile === profileId));
       if (button.dataset.profile === "fusion") button.disabled = !(catalogs.current || []).includes("FusionClawTest");
@@ -148,11 +148,21 @@
     }
     render();
   }
+  function scheduleReconnect(generation) {
+    clearTimeout(reconnectTimer);
+    if (generation !== epoch || stopped || !navigator.onLine) return;
+    reconnectTimer = setTimeout(() => connect(generation), Math.min(30000, 1000 * 2 ** attempt++));
+  }
   async function connect(generation) {
+    if (generation !== epoch || stopped || connecting) return;
+    connecting = true;
     try {
       const response = await fetch(relay + "/api/ticket", { method: "POST", credentials: "omit", redirect: "error",
         headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" }, body: JSON.stringify({ role: "browser" }) });
-      if (!response.ok) throw new Error(response.status === 401 ? "Invalid access key" : "Relay unavailable (HTTP " + response.status + ")");
+      if (!response.ok) {
+        const error = new Error(response.status === 401 ? "Invalid access key" : "Relay unavailable (HTTP " + response.status + ")");
+        error.fatal = [401, 403].includes(response.status); throw error;
+      }
       const ticket = (await response.json()).ticket;
       if (generation !== epoch || stopped) return;
       socket = new WebSocket(relay.replace(/^http/, "ws") + "/api/socket?ticket=" + encodeURIComponent(ticket));
@@ -162,11 +172,15 @@
         if (generation !== epoch || stopped) return;
         online = false; el.status.textContent = "Reconnecting…";
         if (pending.size) { notice("Connection interrupted. Delivery is uncertain; wait for history before sending again."); pending.clear(); }
-        controls(); reconnectTimer = setTimeout(() => connect(generation), Math.min(30000, 1000 * 2 ** attempt++));
+        controls(); scheduleReconnect(generation);
       };
     } catch (error) {
       if (generation !== epoch || stopped) return;
-      notice(error.message); stopped = true; key = ""; el.accessKey.value = ""; controls();
+      if (error.fatal) { notice(error.message); stopped = true; key = ""; el.accessKey.value = ""; }
+      else { notice(navigator.onLine ? "Connection interrupted. Reconnecting…" : "You’re offline. Chat will reconnect when the internet returns."); scheduleReconnect(generation); }
+      controls();
+    } finally {
+      connecting = false;
     }
   }
   el.connectForm.addEventListener("submit", event => {
@@ -204,6 +218,22 @@
     const profile = profiles[profileId];
     selected = [...chats].reverse().find(([, value]) => value.vm === profile.vm && value.project === profile.project)?.[0] || crypto.randomUUID();
     notice(""); render();
+  });
+  window.addEventListener("offline", () => {
+    clearTimeout(reconnectTimer);
+    notice("You’re offline. Chat needs an internet connection; messages will not be queued.");
+    if (socket) socket.close();
+    controls();
+  });
+  window.addEventListener("online", () => {
+    if (!stopped) { clearTimeout(reconnectTimer); connect(epoch); }
+    else notice("");
+    controls();
+  });
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./relay-sw.js", { scope: "./", updateViaCache: "none" }).catch(() => {
+      console.warn("Offline app shell could not be installed; online chat is still available.");
+    });
   });
   render();
 }());
