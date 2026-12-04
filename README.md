@@ -97,6 +97,7 @@ Attach up to three files of 10 MiB each. Files stream through the relay to the
 selected private VM, appear in the conversation, and are supplied to native
 Codex as local images or file paths for its tools. Changing contexts clears an
 unsent file selection.
+The message composer, Attach files and Send/Stop controls appear above the conversation and stay available while scrolling. The latest user/Codex exchange appears first; older exchanges remain below. Connection settings fold after connection and can be reopened.
 The existing issue-based trigger console remains available independently.
 
 On iPhone, open Codex Chat in Safari, tap Share, choose **Add to Home Screen**,

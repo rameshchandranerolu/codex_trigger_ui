@@ -13,6 +13,7 @@
   let selected = crypto.randomUUID();
   const selections = new Map([[profileId, selected]]);
   let device = null, selectedFiles = [], uploading = false, uploadCancelled = false;
+  let wasConnected = false;
   const fragment = new URLSearchParams(location.hash.slice(1));
   el.relayUrl.value = fragment.get("relay") || (location.hostname.endsWith("github.io") ? el.relayUrl.defaultValue : location.origin);
   el.accessKey.value = fragment.get("key") || "";
@@ -25,6 +26,9 @@
   function notice(message) { el.notice.textContent = message || ""; }
   function controls() {
     const connected = socket && socket.readyState === WebSocket.OPEN;
+    if (connected && !wasConnected) el.connectionSettings.open = false;
+    if (stopped) el.connectionSettings.open = true;
+    wasConnected = Boolean(connected);
     const profile = profiles[profileId];
     online = Boolean(vmStates[profile.vm]);
     const available = (catalogs[profile.vm] || []).includes(profile.project);
@@ -59,17 +63,27 @@
   }
   function render() {
     el.messages.replaceChildren();
+    const turns = [];
     for (const item of chat(selected).messages.values()) {
-      const row = document.createElement("article");
-      row.className = "message " + (item.role === "user" ? "user" : "assistant");
-      const name = document.createElement("strong"), body = document.createElement("p");
-      name.textContent = item.role === "user" ? "You" : "Codex";
-      body.textContent = item.text;
-      row.append(name, body); el.messages.append(row);
-      if (item.attachments && item.attachments.length) {
-        const files = document.createElement("p"); files.className = "sent-attachments";
-        files.textContent = item.attachments.map(file => "📎 " + file.name).join("\n"); row.append(files);
+      if (item.role === "user" || !turns.length) turns.push([]);
+      turns[turns.length - 1].push(item);
+    }
+    for (const turn of turns.reverse()) {
+      const exchange = document.createElement("section");
+      exchange.className = "message-turn";
+      for (const item of turn) {
+        const row = document.createElement("article");
+        row.className = "message " + (item.role === "user" ? "user" : "assistant");
+        const name = document.createElement("strong"), body = document.createElement("p");
+        name.textContent = item.role === "user" ? "You" : "Codex";
+        body.textContent = item.text;
+        row.append(name, body); exchange.append(row);
+        if (item.attachments && item.attachments.length) {
+          const files = document.createElement("p"); files.className = "sent-attachments";
+          files.textContent = item.attachments.map(file => "📎 " + file.name).join("\n"); row.append(files);
+        }
       }
+      el.messages.append(exchange);
     }
     el.conversation.replaceChildren();
     for (const [id, value] of chats) {
