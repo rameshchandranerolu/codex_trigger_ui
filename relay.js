@@ -195,7 +195,9 @@
     }
     if (value.type === "connection") {
       vmStates = value.vms || { current: value.online };
-      if (Object.values(vmStates).some(Boolean)) { pending.clear(); command({ action: "sync", vm: "*" }); }
+      // The relay requests history on browser connect; bridges publish it on reconnect.
+      // Another client sync here doubles every snapshot and used to disconnect the VM.
+      if (Object.values(vmStates).some(Boolean)) pending.clear();
     } else if (value.type === "catalog") {
       catalogs[value.vm || "current"] = value.projects;
       modelSettings[value.vm || "current"] = value.model ? value.model + (value.effort ? " · " + value.effort + " reasoning" : "") : "";
