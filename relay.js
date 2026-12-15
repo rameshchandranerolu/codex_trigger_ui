@@ -8,7 +8,8 @@
     ao: { vm: "current", project: "agent-orchestrator-poc" },
     fusion: { vm: "current", project: "FusionClawTest" }
   };
-  let profileId = "current", vmStates = {}, catalogs = {}, modelSettings = {};
+  const dedicatedProfile = document.body.dataset.relayProfile === "other" ? "other" : null;
+  let profileId = dedicatedProfile || "current", vmStates = {}, catalogs = {}, modelSettings = {};
   let socket, key = "", relay = "", online = false, stopped = true, connecting = false, reconnectTimer, attempt = 0, epoch = 0;
   let selected = crypto.randomUUID();
   const selections = new Map([[profileId, selected]]);
@@ -187,6 +188,7 @@
     }
   }
   function receive(value) {
+    if (dedicatedProfile && value.vm && value.vm !== profiles[dedicatedProfile].vm) return;
     if (replies.has(value.id) && ["upload.result", "device.remembered", "device.forgotten", "error"].includes(value.type)) {
       const reply = replies.get(value.id); replies.delete(value.id); clearTimeout(reply.timer);
       if (value.type === "error") reply.reject(new Error(value.message));
@@ -356,6 +358,7 @@
   el.newChat.addEventListener("click", () => { clearFiles(true); selected = crypto.randomUUID(); selections.set(profileId, selected); render(); });
   el.conversation.addEventListener("change", () => { clearFiles(true); selected = el.conversation.value; selections.set(profileId, selected); render(); });
   for (const button of el.targets.querySelectorAll("button")) button.addEventListener("click", () => {
+    if (dedicatedProfile) return;
     clearFiles(true); uploadCancelled = false;
     selections.set(profileId, selected);
     profileId = button.dataset.profile;

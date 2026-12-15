@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Codex OtherVM">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Codex Chat · OtherVM</title>
+  <link rel="manifest" href="./relay-other.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./relay-icon-180.png">
+  <link rel="icon" type="image/svg+xml" href="./relay-icon.svg">
+  <link rel="stylesheet" href="./relay.css">
+</head>
+<body data-relay-profile="other">
+  <main>
+    <header><div><h1>Codex Chat · OtherVM</h1><p>Talk to Codex on the Mumbai VM.</p></div><span id="status" role="status">Disconnected</span></header>
+    <details class="install"><summary>Install on iPhone</summary><p>Open this page in Safari, tap Share, then choose <strong>Add to Home Screen</strong> and tap <strong>Add</strong>. Chat needs an internet connection.</p></details>
+    <details id="connectionSettings" open><summary>Connection settings</summary>
+    <form id="connectForm" class="connection">
+      <label>Relay address<input id="relayUrl" type="url" value="https://codex-relay.144-24-153-115.sslip.io" placeholder="https://your-relay.example.com" required></label>
+      <label id="accessKeyLabel">Access key<input id="accessKey" type="password" autocomplete="off" required></label>
+      <button id="connectButton">Connect</button><button id="disconnectButton" type="button" disabled>Disconnect</button>
+      <div class="device-controls"><button id="rememberDevice" type="button" disabled>Remember this device</button><button id="forgetDevice" type="button" hidden>Forget this device</button><small id="deviceStatus">Other devices will still need the access key.</small></div>
+    </form></details>
+    <nav id="targets" class="context-link" aria-label="Chat pages"><a href="./relay.html">All chat contexts</a></nav>
+    <p id="modelInfo" aria-live="polite"></p>
+    <section class="toolbar" aria-label="Conversations">
+      <label>Conversation<select id="conversation"><option value="">New conversation</option></select></label>
+      <select id="project" aria-label="Selected workspace" hidden></select>
+      <button id="newChat" type="button">New chat</button>
+    </section>
+    <label class="approval-mode"><input id="approveForMe" type="checkbox" checked>Approve for me <small>Use native automatic review</small></label>
+    <p id="notice" role="alert"></p>
+    <form id="composer">
+      <div class="composer-header"><label for="message">Your message</label><div class="actions">
+        <label class="attach-button">Attach files<input id="fileInput" type="file" multiple></label>
+        <button id="cancel" type="button" disabled>Stop</button><button id="send" disabled>Send</button>
+      </div></div>
+      <textarea id="message" rows="3" maxlength="12000" placeholder="Ask a question or describe what you need…" required></textarea>
+      <small>Up to 3 files, 10 MiB each. Files go to OtherVM.</small>
+      <div id="attachments" aria-live="polite"></div>
+      <p id="uploadProgress" role="status"></p>
+      <button id="cancelUpload" type="button" hidden>Cancel upload</button>
+      <span id="activity" role="status"></span>
+    </form>
+    <section id="requests" aria-label="Questions and approvals"></section>
+    <div class="history-heading"><h2>Conversation</h2><small>Latest exchange first</small></div>
+    <section id="messages" aria-label="Messages" aria-live="polite"></section>
+  </main>
+  <script src="./relay-device.js"></script>
+  <script src="./relay-upload.js"></script>
+  <script src="./relay.js"></script>
+</body>
+</html>
