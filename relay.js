@@ -180,6 +180,14 @@
           respond({ answers: Object.fromEntries([...answers].map(([id, input]) => [id, { answers: [input.value] }])) });
         });
         section.append(button);
+      } else if (request.method === "mcpServer/elicitation/request" && request.canRespond === true) {
+        const detail = document.createElement("p");
+        detail.textContent = request.params.message;
+        section.append(detail);
+        for (const [label, action] of [["Approve once", "accept"], ["Decline", "decline"], ["Cancel", "cancel"]]) {
+          const button = document.createElement("button"); button.textContent = label;
+          button.addEventListener("click", () => respond({ action })); section.append(button);
+        }
       } else {
         const text = document.createElement("p"); text.textContent = "This prompt needs the native Codex client. Stop the turn to continue there.";
         section.append(text);
